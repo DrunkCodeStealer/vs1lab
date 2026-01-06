@@ -13,6 +13,7 @@
 const express = require('express');
 const router = express.Router();
 
+
 /**
  * The module "geotag" exports a class GeoTagStore. 
  * It represents geotags.
@@ -48,12 +49,45 @@ router.get('/', (req, res) => {
 
   const { latitude, longitude } = req.query;
 
-  console.log("req:" + req);
-  console.log("req.body:" + req.body.latitude);
-  console.log("req.query:" + req.query.latitude);
-
   res.render('index', { taglist: inMemoryStore.getAllGeoTags(), latitude: latitude, longitude: longitude })
 });
+
+router.get('/', (req, res) => {
+
+  const { latitude, longitude, page = 1, limit = 5 } = req.query;
+  const allTags = inMemoryStore.getAllGeoTags();
+  const totalTags = allTags.length;
+  const paginatedTags = allTags.slice((page - 1) * limit, page * limit);
+  const totalPages = Math.ceil(allTags.length / limit);
+  currentPage = parseInt(page);
+
+  res.render('index', {
+    taglist: allTags,
+    latitude: latitude, longitude: longitude,
+    totalPages: totalPages,
+    currentPage: currentPage,
+    totalTags: totalTags
+  })
+  
+});
+
+/*router.get('/page/', (req, res) => {
+  const { latitude, longitude, page = 1, limit = 5} = req.query;
+  const allTags = inMemoryStore.getAllGeoTags();
+  totalTags = allTags.length;
+  const paginatedTags = allTags.slice((page - 1) * limit, page * limit);
+  const totalPages = Math.ceil(allTags.length / limit);
+  const currentPage = parseInt(page);
+
+  res.json({
+    taglist: paginatedTags,
+    latitude: latitude,
+    longitude: longitude,
+    totalPages: totalPages,
+    currentPage: currentPage,
+    totalTags: totalTags
+  });
+});*/
 
 /**
  * Route '/tagging' for HTTP 'POST' requests.
@@ -125,15 +159,15 @@ router.post('/discovery', (req, res) => {
 // TODO: ... your code here ...
 
 router.get('/api/geotags', (req, res) => {
-  const { latitudeDiscovery, longitudeDiscovery, searchterm } = req.body;
-  var filteredTags = [];
+  const { latitude, longitude, searchterm } = req.query;
 
-  if (searchterm != undefined) {
-    if (latitudeDiscovery != undefined && longitudeDiscovery != undefined) {
-      filteredTags = inMemoryStore.searchNearbyGeoTags(latitudeDiscovery, longitudeDiscovery, 100000, searchterm);
-    } else {
-      filteredTags = inMemoryStore.geoTagsArray.filter(tag => tag.locationName.toLowerCase().includes(searchterm.toLowerCase()));
-    }
+  console.log(latitude);
+  console.log(longitude);
+  console.log(searchterm);
+  
+  let filteredTags = inMemoryStore.getNearbyGeoTags(latitude, longitude, 100000);
+  if (searchterm != undefined && searchterm != "") {
+    filteredTags = inMemoryStore.searchNearbyGeoTags(latitude, longitude, 100000, searchterm);
   }
 
   res.json(filteredTags);
@@ -152,13 +186,13 @@ router.get('/api/geotags', (req, res) => {
 
 // TODO: ... your code here ...
 router.post('/api/geotags', (req, res) => {
-  const { locationName, latitude, longitude, hashtag } = req.body;
+  const { name, latitude, longitude, hashtag } = req.body;
 
-  const newGeoTag = new GeoTag(locationName, latitude, longitude, hashtag);
+  const newGeoTag = new GeoTag(name, latitude, longitude, hashtag);
 
   inMemoryStore.addGeoTag(newGeoTag);
 
-  res.setHeader('Location', `/api/geotags/${id}`);
+  res.setHeader('Location', `/api/geotags/${newGeoTag.id}`);
   res.status(201).json(newGeoTag);
 });
 
@@ -176,7 +210,11 @@ router.post('/api/geotags', (req, res) => {
 router.get('/api/geotags/:id', (req, res) => {
   const id = req.params.id;
 
-  const tag = inMemoryStore[id];
+  const tag = inMemoryStore.getById(id);
+
+  if (!tag) {
+    return res.status(404).json({ error: "GeoTag not found" });
+  }
 
   res.json(tag);
 });
@@ -200,13 +238,15 @@ router.put('/api/geotags/:id', (req, res) => {
   const id = req.params.id;
   const { locationName, latitude, longitude, hashtag } = req.query;
 
-  if (inMemoryStore[id]) {
-    inMemoryStore[id].setLocationName(locationName);
-    inMemoryStore[id].setLatitude(latitude);
-    inMemoryStore[id].setLongitude(longitude);
-    inMemoryStore[id].setHashtag(hashtag);
+  var tag = inMemoryStore.getById(id);
+
+  if (tag) {
+    tag.setLocationName(locationName);
+    tag.setLatitude(latitude);
+    tag.setLongitude(longitude);
+    tag.setHashtag(hashtag);
   }
-  res.json(inMemoryStore[id]);
+  res.json(inMemoryStore.getById(id));
 
 
 });
@@ -225,10 +265,10 @@ router.put('/api/geotags/:id', (req, res) => {
 // TODO: ... your code here ...
 router.delete('/api/geotags/:id', (req, res) => {
   const id = req.params.id;
+  var Tag = inMemoryStore.getById(id);
 
-  if (inMemoryStore[id]) {
-    var Tag = inMemoryStore[id];
-    delete inMemoryStore[id];
+  if (Tag) {
+    inMemoryStore.removeGeoTag(Tag.locationName);
   }
 
   res.json(Tag);

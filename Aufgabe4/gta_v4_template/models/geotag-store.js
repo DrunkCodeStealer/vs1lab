@@ -27,36 +27,41 @@ const GeoTag = require("./geotag");
  * - Keyword matching should include partial matches from name or hashtag fields. 
  */
 class InMemoryGeoTagStore {
-    geoTagsArray;
+    #geoTagsArray;
 
     constructor() {
-        this.geoTagsArray = [];
+        this.#geoTagsArray = [];
         this.IDcounter = 0;
+    }
+
+    getById(id){
+        return this.#geoTagsArray.find(tag => tag.id == id);
+            
     }
 
     addGeoTag(geoTag) {
         geoTag.id = this.IDcounter++;
-        this.geoTagsArray.push(geoTag);
+        this.#geoTagsArray.push(geoTag);
     }
 
     removeGeoTag(locationName) {
-        this.geoTagsArray = this.geoTagsArray.filter(tag => tag.locationName !== locationName);
+        this.#geoTagsArray = this.#geoTagsArray.filter(tag => tag.locationName !== locationName);
     }
 
     getNearbyGeoTags(latitude, longitude, radius = 10.0) {
 
         let foundGeoTags = [];
 
-        for (let i = 0; i < this.geoTagsArray.length; i++) {
-            const currentTag = this.geoTagsArray[i];
+        for (let i = 0; i < this.#geoTagsArray.length; i++) {
+            const currentTag = this.#geoTagsArray[i];
 
             const distance = this.calcDistance(latitude, longitude, currentTag.getLatitude(), currentTag.getLongitude());
 
             if (distance <= radius) {
-                foundGeoTags.push(this.geoTagsArray[i]);
+                foundGeoTags.push(this.#geoTagsArray[i]);
             }
         }
-
+        
         return foundGeoTags;
     }
 
@@ -94,8 +99,8 @@ class InMemoryGeoTagStore {
 
     getAllGeoTags() {
         let allGeoTags = [];
-        for (let i = 0; i < this.geoTagsArray.length; i++) {
-            allGeoTags.push(this.geoTagsArray[i]);
+        for (let i = 0; i < this.#geoTagsArray.length; i++) {
+            allGeoTags.push(this.#geoTagsArray[i]);
         }
         return allGeoTags;
     }
@@ -109,6 +114,8 @@ class InMemoryGeoTagStore {
         });
 
     }
+
+    
 
 
 

@@ -1,5 +1,7 @@
 // File origin: VS1LAB A2
 
+//const { response } = require("express");
+
 /* eslint-disable no-unused-vars */
 
 // This script is executed when the browser loads index.html.
@@ -9,98 +11,198 @@
 // Try to find this output in the browser...
 console.log("The geoTagging script is going to start...");
 
+var mapManager = new MapManager();
+
+const mapImage = document.getElementById('mapView');
+const latitudeView = document.getElementById('latitude');
+const longitudeView = document.getElementById('longitude');
+const latitudeDiscovery = document.getElementById('latitudeDiscovery');
+const longitudeDiscovery = document.getElementById('longitudeDiscovery');
+
+const mapDiv = document.getElementById('map');
+const taglist_json = mapDiv.getAttribute('data-tags');
+const tags = JSON.parse(taglist_json);
 
 function updateLocation() {
-        
-    const mapImage = document.getElementById('mapView');
-    const latitudeView = document.getElementById('latitude');
-    const longitudeView = document.getElementById('longitude');
-    const latitudeDiscovery = document.getElementById('latitudeDiscovery');
-    const longitudeDiscovery = document.getElementById('longitudeDiscovery');
 
-    const mapDiv = document.getElementById('map');
-    const taglist_json = mapDiv.getAttribute('data-tags');
-    const tags = JSON.parse(taglist_json);
-
-    var mapManager = new MapManager();
-    
     if (latitudeView.value == "" || longitudeView.value == "" || latitudeDiscovery.value == "" || longitudeDiscovery.value == "") {
-        
+
         LocationHelper.findLocation((location) => {
-        
+
             latitudeView.value = location.latitude;
             longitudeView.value = location.longitude;
             latitudeDiscovery.value = location.latitude;
             longitudeDiscovery.value = location.longitude;
 
-            console.log('location latitude:' +location.latitude);
-            console.log('location longitude:' +location.longitude);
-
             mapImage.parentNode.removeChild(mapView);
 
             mapManager.initMap(location.latitude, location.longitude);
             mapManager.updateMarkers(location.latitude, location.longitude, tags);
-        
+
         });
-    }else{
+    } else {
         mapManager.initMap(latitudeView.value, longitudeView.value);
-        mapManager.updateMarkers(latitudeView.value, longitudeView.value, tags);   
+        mapManager.updateMarkers(latitudeView.value, longitudeView.value, tags);
     }
 
-    
+
 }
 
-// Wait for the page to fully load its DOM content, then call updateLocation
-document.addEventListener("DOMContentLoaded", () => {
-    updateLocation();
-});
 
-/*function handleFormSubmit(event) {
+async function handleTaggingFormSubmit(event) {
     event.preventDefault();
 
     const form = event.target;
-    if (!form.checkValidity()) {
-        return; // If the form is invalid, do not proceed
-    }
-
     const formData = new FormData(form);
-    const formObject = {};
-    formData.forEach((value, key) => formObject[key] = value);
 
-    fetch(form.action, {
-        method: form.method,
+    const geoTagData = {
+        name: formData.get('name'),
+        latitude: formData.get('latitude'),
+        longitude: formData.get('longitude'),
+        hashtag: formData.get('hashtag'),
+    };
+
+    //try {
+    const response = await fetch('/api/geotags', {
+        method: 'POST',
         headers: {
             'Content-Type': 'application/json'
         },
-        body: JSON.stringify(formObject)
-    })
-    .then(response => {
-        if (!response.ok) {
-            throw new Error('Network response was not ok ' + response.statusText);
-        }
-        return response.json();
-    })
-    .then(data => {
-        console.log(data);
-        // Optionally update the UI based on response
-    })
-    .catch(error => {
-        console.error('There was a problem with the fetch operation:', error);
+        body: JSON.stringify(geoTagData)
     });
+
+    /*if (!response.ok) {
+        throw new Error('Network response was not ok ' + response.statusText);
+    }*/
+
+    const data = await response.json();
+    console.log('Success:', data);
+
+    // Updating the tag list and map
+    tags.push(data);
+    mapDiv.setAttribute('data-tags', JSON.stringify(tags));
+
+    mapManager.updateMarkers(geoTagData.latitude, geoTagData.longitude, tags);
+
+    console.log(tags);
+
+    const taglistElement = document.getElementById('discoveryResults');
+    const li = document.createElement('li');
+    li.textContent = `${geoTagData.name} (${geoTagData.latitude}, ${geoTagData.longitude}) ${geoTagData.hashtag}`;
+    taglistElement.appendChild(li);
+
+    //} catch (error) {
+    //    console.error('There was a problem with the fetch operation:', error);
+    //}
 }
 
-// Wait for the page to fully load its DOM content, then call updateLocation
-document.addEventListener("DOMContentLoaded", () => {
-    updateLocation();
 
-    const tagForm = document.getElementById('tagForm');
-    const filterForm = document.getElementById('filterForm');
-    
-    if (tagForm) {
-        tagForm.addEventListener('submit', handleFormSubmit);
+async function handleDiscoveryFormSubmit(event) {
+    event.preventDefault(); // Prevent the default form submission
+
+    const form = event.target;
+    const formData = new FormData(form);
+
+    var latitude = latitudeDiscovery.value;
+    var longitude = longitudeDiscovery.value;
+    var searchterm = formData.get('searchterm');
+
+    console.log(latitude);
+    console.log(longitude);
+    console.log(searchterm);
+
+    const params = new URLSearchParams({
+        latitude: latitude,
+        longitude: longitude,
+        searchterm: searchterm
+    })
+
+
+
+    await fetch(`/api/geotags?${params}`, {
+        method: 'GET',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+
+    }).then(response => response.json())
+        .then(data => {
+
+            console.log(data);
+
+            const taglistElement = document.getElementById('discoveryResults');
+            taglistElement.innerHTML = ''; // Clear previous results
+            for (const tag of data) {
+                const li = document.createElement('li');
+                li.textContent = `${tag.locationName} (${tag.latitude}, ${tag.longitude}) ${tag.hashtag}`;
+                taglistElement.appendChild(li);
+            }
+
+            mapManager.updateMarkers(latitude, longitude, data);
+        })
+
+        .catch((error) => {
+            console.error('Error:', error);
+        });
+}
+
+    document.addEventListener("DOMContentLoaded", () => {
+        updateLocation();
+
+        const tagForm = document.getElementById('tag-form');
+        if (tagForm) {
+            tagForm.addEventListener('submit', handleTaggingFormSubmit);
+        }
+
+        const filterForm = document.getElementById('discoveryFilterForm');
+        if (filterForm) {
+            filterForm.addEventListener('submit', handleDiscoveryFormSubmit);
+        }
+    });
+
+/*let currentPage = 1;
+let totalTags;
+let totalPages;
+
+async function updateCurrentPage(newPage) {
+
+    const response = await fetch(`/page/?page=${newPage}`);
+    if (!response.ok) {
+        throw new Error('Failed to update page');
     }
-    
-    if (filterForm) {
-        filterForm.addEventListener('submit', handleFormSubmit);
+    const data = await response.json();
+
+    currentPage = data.currentPage;
+    totalTags = data.totalTags;
+    totalPages = data.totalPages;
+
+    const taglistElement = document.getElementById('discoveryResults');
+
+    taglistElement.innerHTML = ''; // Clear previous results
+    data.taglist.forEach(tag => {
+        const li = document.createElement('li');
+        li.textContent = `${tag.locationName} (${tag.latitude}, ${tag.longitude}) ${tag.hashtag}`;
+        taglistElement.appendChild(li);
+    });
+
+    document.getElementById('pageInfo').textContent = `${currentPage}/${totalPages} (${totalTags})`;
+
+}
+
+const prevButton = document.getElementById('prevPage');
+prevButton.addEventListener('click', async () => {
+    if (currentPage > 1) {
+        await updateCurrentPage(currentPage - 1);
     }
-});*/
+});
+
+const nextButton = document.getElementById('nextPage');
+nextButton.addEventListener('click', async () => {
+    if (currentPage < totalPages) {
+        await updateCurrentPage(currentPage + 1);
+    }
+});
+
+updateCurrentPage(currentPage);*/
+
+

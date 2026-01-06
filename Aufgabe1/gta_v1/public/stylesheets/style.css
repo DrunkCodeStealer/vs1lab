@@ -167,11 +167,6 @@ a {
   border: solid 1px var(--border-color);
 }
 
-
-.main .discovery{
- 
-}
-
 .main .discovery h2{
   padding-bottom: 15px;
 }
@@ -202,6 +197,7 @@ a {
 .main .discovery form fieldset #searchbutton{
   font-weight: bold;
   border: solid 1px var(--border-color);
+  width: 100%;
 }
 
 .main .discovery .discovery__wrapper{
@@ -210,6 +206,7 @@ a {
   justify-content: start;
   gap: 25px;
   padding-top: 25px;
+  flex-direction: column
 }
 
 .main .discovery .discovery__wrapper .discovery__taglist .discovery__results{
@@ -224,6 +221,11 @@ a {
   background: var(--background-color);
   margin-bottom: 15px;
 }
+
+.main .discovery .discovery__wrapper .discovery__taglist,
+  .main .discovery .discovery__wrapper .discovery__map {
+    width: 100%;
+  }
 
 .main .discovery .discovery__wrapper .discovery__map img{
   max-width: 100%; 
@@ -258,14 +260,11 @@ a {
   .header .header-elements{
     flex-direction: column;
   }
-
-  
-
 }
 
 @media screen and (max-width: 700px) {
   .main .discovery .discovery__wrapper{
     display: block;
+    width: 100%;
   }
-
 }
